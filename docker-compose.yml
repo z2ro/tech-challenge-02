@@ -1,0 +1,48 @@
+services:
+  mlflow:
+    build:
+      context: .
+    image: purchase-propensity:latest
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --serve-artifacts
+      - --artifacts-destination
+      - /mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  trainer:
+    build:
+      context: .
+    image: purchase-propensity:latest
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: purchase-propensity
+      MLFLOW_REGISTERED_MODEL_NAME: purchase-propensity-classifier
+      RANDOM_STATE: "42"
+    command: ["purchase-propensity", "pipeline", "--register"]
+
+volumes:
+  mlflow-data:

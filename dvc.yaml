@@ -1,0 +1,51 @@
+stages:
+  download:
+    cmd: poetry run purchase-propensity download
+    deps:
+      - src/purchase_propensity/data/download.py
+      - scripts/download_data.py
+    outs:
+      - data/raw/online_shoppers_intention.csv
+
+  preprocess:
+    cmd: poetry run purchase-propensity preprocess
+    deps:
+      - data/raw/online_shoppers_intention.csv
+      - src/purchase_propensity/data/ingestion.py
+      - src/purchase_propensity/data/preprocessing.py
+      - src/purchase_propensity/data/validation.py
+      - src/purchase_propensity/features/build_features.py
+    params:
+      - data.target
+      - data.test_size
+      - data.random_state
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv
+
+  train:
+    cmd: poetry run purchase-propensity train
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - src/purchase_propensity/data/preprocessing.py
+      - src/purchase_propensity/modeling/evaluate.py
+      - src/purchase_propensity/modeling/train.py
+    params:
+      - training.primary_metric
+      - training.classification_threshold
+      - training.cv_folds
+      - training.n_jobs
+      - training.models
+    outs:
+      - models/model.joblib
+    metrics:
+      - reports/metrics/metrics.json:
+          cache: false
+      - reports/metrics/model_comparison.json:
+          cache: false
+      - reports/classification_report.json:
+          cache: false
+    plots:
+      - reports/figures/confusion_matrix.png:
+          cache: false
